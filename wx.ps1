@@ -51,8 +51,32 @@ function Get-Weather {
     Write-Host ("Conditions: {0}" -f $codes[$condition])
 }
 
-#london
-Get-Weather -latitude "51.5085" -longitude "-0.1257" -codes $codes
+#find city function
+function Find-City {
+    param (
+        $name
+    )
+    $url = "https://geocoding-api.open-meteo.com/v1/search?name=$($name)&count=5"
+    $geo = Invoke-RestMethod -Uri $url
+    return $geo.results
+}
 
-#paris
-Get-Weather -latitude "48.85" -longitude "2.35" -codes $codes
+$cityname = Read-Host "Enter a city"
+$places = Find-City -name $cityname
+
+if($null -eq $places) {
+    Write-Host "No city found!"
+    return
+}
+
+#assigning counter
+$counter = 1
+
+foreach ($place in $places) {
+    Write-Host ("{0}) {1}, {2}" -f $counter, $place.name, $place.country_code)
+    $counter++
+}
+
+$pick = [int](Read-Host "Pick a number")
+$chosen = $places[$pick - 1]
+Get-Weather -longitude $chosen.longitude -latitude $chosen.latitude -codes $codes
