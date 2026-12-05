@@ -25,24 +25,34 @@ $codes = @{
     82 = "Violent rain showers";
     85 = "Slight snow showers";
     86 = "Heavy snow showers";
-    95 = "Tunderstorm";
+    95 = "Thunderstorm";
     96 = "Thunderstorm with slight hail";
+    97 = "Heavy thunderstorm"
     99 = "Thunderstorm with heavy hail";
 }
 
-#setting latitude and longitude for UK (London)
-$latitude = "51.5085"
-$longitude = "-0.1257"
+#get weather function
+function Get-Weather {
+    param(
+        $longitude,
+        $latitude,
+        $codes
+    )
+    #url and API setup
+    $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&current=temperature_2m,wind_speed_10m,weather_code"
+    $data = Invoke-RestMethod -Uri $url
+    #getting weather from codes list
+    $current = $data.current
+    $condition = $current.weather_code
 
-#url and API setup
-$url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&current=temperature_2m,wind_speed_10m,weather_code"
-$data = Invoke-RestMethod -Uri $url
+    #printing the weather
+    Write-Host ("Temperature: {0} C" -f $current.temperature_2m)
+    Write-Host ("Wind Speed: {0} km/h" -f $current.wind_speed_10m)
+    Write-Host ("Conditions: {0}" -f $codes[$condition])
+}
 
-#getting weather from codes list
-$current = $data.current
-$condition = $current.weather_code
+#london
+Get-Weather -latitude "51.5085" -longitude "-0.1257" -codes $codes
 
-#printing the weather
-Write-Host ("Temperature: {0} C" -f $current.temperature_2m)
-Write-Host ("Wind Speed: {0} km/h" -f $current.wind_speed_10m)
-Write-Host ("Conditions: {0}" -f $codes[$condition])
+#paris
+Get-Weather -latitude "48.85" -longitude "2.35" -codes $codes
