@@ -73,6 +73,10 @@ function Find-City {
     $geo = Invoke-RestMethod -Uri $url -ErrorAction Stop
     return $geo.results
 }
+#function to add a press enter prompt before returing to the menu
+function Wait-ForEnter {
+    $null = Read-Host "Press enter to return to the main menu"
+}
 
 #daily forecast
 function Get-Forecast {
@@ -96,6 +100,22 @@ function Get-Forecast {
     }
 }
 
+function Get-Hourly {
+    param (
+        $latitude,
+        $longitude
+    )
+    $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&hourly=temperature_2m,precipitation_probability&timezone=auto&forecast_hours=6"
+    $data = Invoke-RestMethod -Uri $url -ErrorAction Stop
+    $hourly = $data.hourly
+    for ($i = 0; $i -lt $hourly.time.count; $i++) {
+        $t = [datetime]$hourly.time[$i]
+        $timeText = $t.ToString("HH:mm")
+        Write-Host ("{0}, {1} C, {2}% chance of rain" -f $timeText, $hourly.temperature_2m[$i], $hourly.precipitation_probability[$i])
+    }
+}
+
+#function to select a city
 function Select-City {
     $cityname = Read-Host "Enter a city"
 
@@ -138,6 +158,7 @@ function Select-City {
 
 }
 
+#menu
 $chosen = $null
 $running = $true
 
@@ -145,7 +166,9 @@ while ($running -eq $true) {
     Write-Host "1) Current Weather"
     Write-Host "2) Forecast"
     Write-Host "3) Change city"
-    Write-Host "4) Quit"
+    Write-Host "4) Next 6 hours"
+    Write-Host "5) Quit"
+
     $choice = Read-Host "Choose an option"
 
     switch ($choice) {
@@ -160,6 +183,7 @@ while ($running -eq $true) {
                 catch {
                     Write-Host "Couldn't get weather: $($_.Exception.Message)"
                 }
+                Wait-ForEnter
             }
         }
         "2" {
@@ -173,6 +197,7 @@ while ($running -eq $true) {
                 catch {
                     Write-Host "Couldn't get weather: $($_.Exception.Message)"
                 }
+                Wait-ForEnter
             }
         }
         "3" {
@@ -182,10 +207,25 @@ while ($running -eq $true) {
             }
         }
         "4" {
+            if ( $null -eq $chosen ) {
+                Write-Host "Choose a city first (option 3)"
+            }
+            else {
+                try {
+                    Get-Hourly -longitude $chosen.longitude -latitude $chosen.latitude
+                }
+                catch {
+                    Write-Host "Couldn't get weather: $($_.Exception.Message)"
+                }
+                Wait-ForEnter
+            }
+        }
+
+        "5" {
             $running = $false
         }
         default {
-            Write-Host "Choose between 1 and 4"
+            Write-Host "Choose between 1 and 5"
         }
     }
 }
