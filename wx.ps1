@@ -40,7 +40,7 @@ function Get-Weather {
     )
     #url and API setup
     $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&current=temperature_2m,wind_speed_10m,weather_code"
-    $data = Invoke-RestMethod -Uri $url
+    $data = Invoke-RestMethod -Uri $url -ErrorAction Stop
     #getting weather from codes list
     $current = $data.current
     $condition = $current.weather_code
@@ -57,14 +57,22 @@ function Find-City {
         $name
     )
     $url = "https://geocoding-api.open-meteo.com/v1/search?name=$($name)&count=5"
-    $geo = Invoke-RestMethod -Uri $url
+    $geo = Invoke-RestMethod -Uri $url -ErrorAction Stop
     return $geo.results
 }
 
 $cityname = Read-Host "Enter a city"
-$places = Find-City -name $cityname
 
-if($null -eq $places) {
+#error handling
+try {
+    $places = Find-City -name $cityname
+}
+catch {
+    Write-Host "Could not search: $($_.Exception.Message)"
+    return
+}
+
+if ($null -eq $places) {
     Write-Host "No city found!"
     return
 }
@@ -77,6 +85,26 @@ foreach ($place in $places) {
     $counter++
 }
 
-$pick = [int](Read-Host "Pick a number")
+try {
+    $pick = [int](Read-Host "Pick a number")
+}
+catch {
+    Write-Host "Please type a number!"
+    return
+}
+
+if ($pick -lt 1 -or $pick -gt $places.count) {
+    Write-Host "Enter a number within the valid range"
+    return
+}
+
 $chosen = $places[$pick - 1]
-Get-Weather -longitude $chosen.longitude -latitude $chosen.latitude -codes $codes
+
+#error handling
+try {
+    Get-Weather -longitude $chosen.longitude -latitude $chosen.latitude -codes $codes
+}
+catch {
+    Write-Host "Couldn't get weather: $($_.Exception.Message)"
+    return
+}
