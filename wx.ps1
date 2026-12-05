@@ -31,6 +31,16 @@ $codes = @{
     99 = "Thunderstorm with heavy hail";
 }
 
+#compass function to show wind direction
+function Get-Compass {
+    param (
+        $degrees
+    )
+    $points = @("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+    $index = [int][System.Math]::Floor(($degrees + 22.5) / 45) % 8
+    return $points[$index]
+}
+
 #get weather function
 function Get-Weather {
     param(
@@ -39,7 +49,7 @@ function Get-Weather {
         $codes
     )
     #url and API setup
-    $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&current=temperature_2m,wind_speed_10m,weather_code"
+    $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&current=temperature_2m,wind_speed_10m,weather_code,apparent_temperature,relative_humidity_2m,wind_direction_10m"
     $data = Invoke-RestMethod -Uri $url -ErrorAction Stop
     #getting weather from codes list
     $current = $data.current
@@ -48,6 +58,9 @@ function Get-Weather {
     #printing the weather
     Write-Host ("Temperature: {0} C" -f $current.temperature_2m)
     Write-Host ("Wind Speed: {0} km/h" -f $current.wind_speed_10m)
+    Write-Host ("Feels like: {0} C" -f $current.apparent_temperature)
+    Write-Host ("Humidity: {0}%" -f $current.relative_humidity_2m)
+    Write-Host ("Wind from {0}" -f (Get-Compass -degrees $current.wind_direction_10m))
     Write-Host ("Conditions: {0}" -f $codes[$condition])
 }
 
@@ -68,12 +81,18 @@ function Get-Forecast {
         $longitude,
         $codes
     )
-    $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&daily=weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max&timezone=auto&forecast_days=7"
+    $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&daily=weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max,sunrise,sunset&timezone=auto&forecast_days=7"
     $data = Invoke-RestMethod -Uri $url -ErrorAction Stop
     $daily = $data.daily
     for ($i = 0; $i -lt $daily.time.count; $i++) {
         $condition = [int]$daily.weather_code[$i]
+        $rise = [datetime]$daily.sunrise[$i]
+        $set = [datetime]$daily.sunset[$i]
+        $risetext = $rise.ToString("HH:mm")
+        $settext = $set.ToString("HH:mm")
+        $daylight = ($set - $rise).ToString("hh\:mm")
         Write-Host ("{0}: high {1}, low {2}, rain chance {3}%, {4}" -f $daily.time[$i], $daily.temperature_2m_max[$i], $daily.temperature_2m_min[$i], $daily.precipitation_probability_max[$i], $codes[$condition])
+        Write-Host ("Sunrise: {0}, Sunset: {1}, Daylight: {2}" -f $risetext, $settext, $daylight)
     }
 }
 
