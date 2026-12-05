@@ -1,4 +1,4 @@
-#setting latitude and longitdude for one city
+#setting latitude and longitdude for UK
 $latitude = "51.5085"
 $longitude = "-0.1257"
 
