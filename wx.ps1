@@ -77,51 +77,96 @@ function Get-Forecast {
     }
 }
 
-$cityname = Read-Host "Enter a city"
+function Select-City {
+    $cityname = Read-Host "Enter a city"
 
-#error handling
-try {
-    $places = Find-City -name $cityname
-}
-catch {
-    Write-Host "Could not search: $($_.Exception.Message)"
-    return
+    #error handling
+    try {
+        $places = Find-City -name $cityname
+    }
+    catch {
+        Write-Host "Could not search: $($_.Exception.Message)"
+        return $null
+    }
+
+    if ($null -eq $places) {
+        Write-Host "No city found!"
+        return $null
+    }
+
+    #assigning counter
+    $counter = 1
+
+    foreach ($place in $places) {
+        Write-Host ("{0}) {1}, {2}" -f $counter, $place.name, $place.country_code)
+        $counter++
+    }
+
+    try {
+        $pick = [int](Read-Host "Pick a number")
+    }
+    catch {
+        Write-Host "Please type a number!"
+        return $null
+    }
+
+    if ($pick -lt 1 -or $pick -gt $places.count) {
+        Write-Host "Enter a number within the valid range"
+        return $null
+    }
+
+    return $places[$pick - 1]
+
 }
 
-if ($null -eq $places) {
-    Write-Host "No city found!"
-    return
-}
+$chosen = $null
+$running = $true
 
-#assigning counter
-$counter = 1
+while ($running -eq $true) {
+    Write-Host "1) Current Weather"
+    Write-Host "2) Forecast"
+    Write-Host "3) Change city"
+    Write-Host "4) Quit"
+    $choice = Read-Host "Choose an option"
 
-foreach ($place in $places) {
-    Write-Host ("{0}) {1}, {2}" -f $counter, $place.name, $place.country_code)
-    $counter++
-}
-
-try {
-    $pick = [int](Read-Host "Pick a number")
-}
-catch {
-    Write-Host "Please type a number!"
-    return
-}
-
-if ($pick -lt 1 -or $pick -gt $places.count) {
-    Write-Host "Enter a number within the valid range"
-    return
-}
-
-$chosen = $places[$pick - 1]
-
-#error handling
-try {
-    Get-Weather -longitude $chosen.longitude -latitude $chosen.latitude -codes $codes
-    Get-Forecast -longitude $chosen.longitude -latitude $chosen.latitude -codes $codes
-}
-catch {
-    Write-Host "Couldn't get weather: $($_.Exception.Message)"
-    return
+    switch ($choice) {
+        "1" {
+            if ( $null -eq $chosen ) {
+                Write-Host "Choose a city first (option 3)"
+            }
+            else {
+                try {
+                    Get-Weather -longitude $chosen.longitude -latitude $chosen.latitude -codes $codes
+                }
+                catch {
+                    Write-Host "Couldn't get weather: $($_.Exception.Message)"
+                }
+            }
+        }
+        "2" {
+            if ( $null -eq $chosen ) {
+                Write-Host "Choose a city first (option 3)"
+            }
+            else {
+                try {
+                    Get-Forecast -longitude $chosen.longitude -latitude $chosen.latitude -codes $codes
+                }
+                catch {
+                    Write-Host "Couldn't get weather: $($_.Exception.Message)"
+                }
+            }
+        }
+        "3" {
+            $result = Select-City
+            if ($null -ne $result) {
+                $chosen = $result
+            }
+        }
+        "4" {
+            $running = $false
+        }
+        default {
+            Write-Host "Choose between 1 and 4"
+        }
+    }
 }
