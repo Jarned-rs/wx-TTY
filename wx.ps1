@@ -43,7 +43,7 @@ function Get-Weather {
     $data = Invoke-RestMethod -Uri $url -ErrorAction Stop
     #getting weather from codes list
     $current = $data.current
-    $condition = $current.weather_code
+    $condition = [int]$current.weather_code
 
     #printing the weather
     Write-Host ("Temperature: {0} C" -f $current.temperature_2m)
@@ -59,6 +59,22 @@ function Find-City {
     $url = "https://geocoding-api.open-meteo.com/v1/search?name=$($name)&count=5"
     $geo = Invoke-RestMethod -Uri $url -ErrorAction Stop
     return $geo.results
+}
+
+#daily forecast
+function Get-Forecast {
+    param (
+        $latitude,
+        $longitude,
+        $codes
+    )
+    $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&daily=weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max&timezone=auto&forecast_days=7"
+    $data = Invoke-RestMethod -Uri $url -ErrorAction Stop
+    $daily = $data.daily
+    for ($i = 0; $i -lt $daily.time.count; $i++) {
+        $condition = [int]$daily.weather_code[$i]
+        Write-Host ("{0}: high {1}, low {2}, rain chance {3}%, {4}" -f $daily.time[$i], $daily.temperature_2m_max[$i], $daily.temperature_2m_min[$i], $daily.precipitation_probability_max[$i], $codes[$condition])
+    }
 }
 
 $cityname = Read-Host "Enter a city"
@@ -103,6 +119,7 @@ $chosen = $places[$pick - 1]
 #error handling
 try {
     Get-Weather -longitude $chosen.longitude -latitude $chosen.latitude -codes $codes
+    Get-Forecast -longitude $chosen.longitude -latitude $chosen.latitude -codes $codes
 }
 catch {
     Write-Host "Couldn't get weather: $($_.Exception.Message)"
