@@ -122,12 +122,12 @@ function Get-Weather {
 
     #printing the weather
     Write-Host ("Temperature: {0} {1}" -f $current.temperature_2m, $tLabel) -ForegroundColor $color
-    Write-Host ("Wind Speed: {0} {1}" -f $current.wind_speed_10m, $wLabel)
+    Write-Host ("Wind Speed: {0} {1}" -f $current.wind_speed_10m, $wLabel) -ForegroundColor DarkCyan
     Write-Host ("Feels like: {0} {1}" -f $current.apparent_temperature, $tLabel)
-    Write-Host ("Humidity: {0}%" -f $current.relative_humidity_2m)
-    Write-Host ("Wind from {0}" -f (Get-Compass -degrees $current.wind_direction_10m))
-    Write-Host ("Conditions: {0}" -f $codes[$condition])
-    Write-Host ("Advice for the day: {0}" -f $advice)
+    Write-Host ("Humidity: {0}%" -f $current.relative_humidity_2m) -ForegroundColor Cyan
+    Write-Host ("Wind from {0}" -f (Get-Compass -degrees $current.wind_direction_10m)) -ForegroundColor DarkCyan
+    Write-Host ("Conditions: {0}" -f $codes[$condition]) -ForegroundColor White
+    Write-Host ("Advice for the day: {0}" -f $advice) -ForegroundColor Yellow
 }
 
 #find city function
@@ -178,7 +178,7 @@ function Get-Forecast {
         $settext = $set.ToString("HH:mm")
         $daylight = ($set - $rise).ToString("hh\:mm")
         Write-Host ("{0}: high {1} {5}, low {2} {5}, rain chance {3}%, {4}" -f $daily.time[$i], $daily.temperature_2m_max[$i], $daily.temperature_2m_min[$i], $daily.precipitation_probability_max[$i], $codes[$condition], $tLabel) -ForegroundColor $color
-        Write-Host ("Sunrise: {0}, Sunset: {1}, Daylight: {2}" -f $risetext, $settext, $daylight)
+        Write-Host ("Sunrise: {0}, Sunset: {1}, Daylight: {2}" -f $risetext, $settext, $daylight) -ForegroundColor DarkYellow
     }
 }
 
@@ -204,7 +204,7 @@ function Get-Hourly {
     for ($i = 0; $i -lt $hourly.time.count; $i++) {
         $t = [datetime]$hourly.time[$i]
         $timeText = $t.ToString("HH:mm")
-        Write-Host ("{0}, {1} {3}, {2}% chance of rain" -f $timeText, $hourly.temperature_2m[$i], $hourly.precipitation_probability[$i], $tLabel)
+        Write-Host ("{0}, {1} {3}, {2}% chance of rain" -f $timeText, $hourly.temperature_2m[$i], $hourly.precipitation_probability[$i], $tLabel) -ForegroundColor DarkCyan
     }
 }
 
@@ -251,7 +251,7 @@ function Select-City {
     }
 
     if ($null -eq $places) {
-        Write-Host "No city found!"
+        Write-Host "No city found!" -ForegroundColor Red
         return $null
     }
 
@@ -267,12 +267,12 @@ function Select-City {
         $pick = [int](Read-Host "Pick a number")
     }
     catch {
-        Write-Host "Please type a number!"
+        Write-Host "Please type a number!" -ForegroundColor Red
         return $null
     }
 
     if ($pick -lt 1 -or $pick -gt $places.count) {
-        Write-Host "Enter a number within the valid range"
+        Write-Host "Enter a number within the valid range" -ForegroundColor Red
         return $null
     }
 
@@ -368,7 +368,7 @@ function Show-Comparison {
     $codeB = [int]$b.Code
 
     Write-Host "Comparison" -ForegroundColor Green
-    Write-Host ("{0,14} {1,16} {2,16}" -f "", $cityA.name, $cityB.name )
+    Write-Host ("{0,14} {1,16} {2,16}" -f "", $cityA.name, $cityB.name ) -ForegroundColor Yellow
     $rows = @(
         [PSCustomObject]@{Name = "Temperature"; CityA = "$($a.Temp) $($tLabel)"; CityB = "$($b.Temp) $($tLabel)" }
         [PSCustomObject]@{Name = "Wind"; CityA = "$($a.Wind) $($wLabel)"; CityB = "$($b.Wind) $($wLabel)" }
@@ -379,13 +379,74 @@ function Show-Comparison {
         Write-Host ("{0,14} {1,16} {2,16}" -f $r.Name, $r.CityA, $r.CityB)
     }
     if ($a.temp -gt $b.temp) {
-        Write-Host "$($cityA.name) is warmer"
+        Write-Host "$($cityA.name) is warmer" -ForegroundColor Green
     }
     elseif ($a.temp -lt $b.temp) {
-        Write-Host "$($cityB.name) is warmer"
+        Write-Host "$($cityB.name) is warmer" -ForegroundColor Green
     }
     else {
         Write-Host "Same temperature"
+    }
+}
+
+#week summary
+function Get-WeekSummary {
+    param (
+        $latitude,
+        $longitude,
+        $units
+    )
+    if ($units -eq "imperial") {
+        $tUnit = "fahrenheit"
+        $tLabel = "F"
+    }
+    else {
+        $tUnit = "celsius"
+        $tLabel = "C"
+    }
+    $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7&temperature_unit=$tUnit"
+    $data = Invoke-RestMethod -Uri $url -ErrorAction Stop
+    $daily = $data.daily
+
+    $warmest = 0
+    $coldest = 0
+    $wettest = 0
+    $dryDays = 0
+
+    for ($i = 0; $i -lt $daily.time.Count; $i++) {
+        if ($daily.temperature_2m_max[$i] -gt $daily.temperature_2m_max[$warmest]) {
+            $warmest = $i
+        }
+        if ($daily.temperature_2m_min[$i] -lt $daily.temperature_2m_min[$coldest]) {
+            $coldest = $i
+        }
+        if ($daily.precipitation_probability_max[$i] -gt $daily.precipitation_probability_max[$wettest]) {
+            $wettest = $i
+        }
+        if ($daily.precipitation_probability_max[$i] -lt 30) {
+            $dryDays++
+        }
+    }
+
+    $avgHigh = [math]::Round(($daily.temperature_2m_max | Measure-Object -Average).Average, 1)
+
+    $warmDate = ([datetime]$daily.time[$warmest]).ToString("ddd dd MMM")
+    $coldDate = ([datetime]$daily.time[$coldest]).ToString("ddd dd MMM")
+    $wetDate = ([datetime]$daily.time[$wettest]).ToString("ddd dd MMM")
+
+    $rows = @(
+        [PSCustomObject]@{Label = "Warmest Day"; Value = "$warmDate ($($daily.temperature_2m_max[$warmest]) $tLabel)" }
+        [PSCustomObject]@{Label = "Coldest Day"; Value = "$coldDate ($($daily.temperature_2m_min[$coldest]) $tLabel)" }
+        [PSCustomObject]@{Label = "Wettest Day"; Value = "$wetDate ($($daily.precipitation_probability_max[$wettest])%)" }
+        [PSCustomObject]@{Label = "Average High"; Value = "$avgHigh $tLabel" }
+        [PSCustomObject]@{Label = "Dry Days"; Value = "$dryDays of $($daily.time.Count)" }
+    )
+
+    Write-Host "Week Summary" -ForegroundColor Green
+
+    foreach ($r in $rows) {
+        Write-Host ("{0,-14}" -f $r.Label) -NoNewline -ForegroundColor Cyan
+        Write-Host $r.Value
     }
 }
 
@@ -397,15 +458,17 @@ $chosen = $null
 $running = $true
 
 while ($running -eq $true) {
-    Write-Host "0) Quit"
-    Write-Host "1) Current Weather"
-    Write-Host "2) Forecast"
-    Write-Host "3) Change City"
-    Write-Host "4) Next 6 Hours"
-    Write-Host "5) Change Units"
-    Write-Host "6) Saved Cities"
-    Write-Host "7) Save Current City"
-    Write-Host "8) Compare Two Cities"
+    Write-Host "Welcome to the best terminal news client: wx-tty!" -ForegroundColor DarkBlue
+    Write-Host "0) Quit" -ForegroundColor Red
+    Write-Host "1) Current Weather" -ForegroundColor Cyan
+    Write-Host "2) Forecast" -ForegroundColor Cyan
+    Write-Host "3) Change City" -ForegroundColor Yellow
+    Write-Host "4) Next 6 Hours" -ForegroundColor Cyan
+    Write-Host "5) Change Units" -ForegroundColor Magenta
+    Write-Host "6) Saved Cities" -ForegroundColor Yellow
+    Write-Host "7) Save Current City" -ForegroundColor Yellow
+    Write-Host "8) Compare Two Cities" -ForegroundColor Green
+    Write-Host "9) Week Summary" -ForegroundColor Green
 
     $choice = Read-Host "Choose an option"
 
@@ -415,28 +478,28 @@ while ($running -eq $true) {
         }
         "1" {
             if ( $null -eq $chosen ) {
-                Write-Host "Choose a city first (option 3)"
+                Write-Host "Choose a city first (option 3)" -ForegroundColor Yellow
             }
             else {
                 try {
                     Get-Weather -longitude $chosen.longitude -latitude $chosen.latitude -codes $codes -units $units
                 }
                 catch {
-                    Write-Host "Couldn't get weather: $($_.Exception.Message)"
+                    Write-Host "Couldn't get weather: $($_.Exception.Message)" -ForegroundColor Red
                 }
                 Wait-ForEnter
             }
         }
         "2" {
             if ( $null -eq $chosen ) {
-                Write-Host "Choose a city first (option 3)"
+                Write-Host "Choose a city first (option 3)" -ForegroundColor Yellow
             }
             else {
                 try {
                     Get-Forecast -longitude $chosen.longitude -latitude $chosen.latitude -codes $codes -units $units
                 }
                 catch {
-                    Write-Host "Couldn't get weather: $($_.Exception.Message)"
+                    Write-Host "Couldn't get weather: $($_.Exception.Message)" -ForegroundColor Red
                 }
                 Wait-ForEnter
             }
@@ -449,14 +512,14 @@ while ($running -eq $true) {
         }
         "4" {
             if ( $null -eq $chosen ) {
-                Write-Host "Choose a city first (option 3)"
+                Write-Host "Choose a city first (option 3)" -ForegroundColor Yellow
             }
             else {
                 try {
                     Get-Hourly -longitude $chosen.longitude -latitude $chosen.latitude -units $units
                 }
                 catch {
-                    Write-Host "Couldn't get weather: $($_.Exception.Message)"
+                    Write-Host "Couldn't get weather: $($_.Exception.Message)" -ForegroundColor Red
                 }
                 Wait-ForEnter
             }
@@ -468,7 +531,7 @@ while ($running -eq $true) {
             else {
                 $units = "metric"
             }
-            Write-Host "Units set to $($units)"
+            Write-Host "Units set to $($units)" -ForegroundColor Green
         }
         "6" {
             $list = @(Get-SavedCities)
@@ -489,13 +552,13 @@ while ($running -eq $true) {
                         $del = [int](Read-Host "Which city number would you like to delete?")
                     }
                     catch {
-                        Write-Host "Enter a number!"
+                        Write-Host "Enter a number!" -ForegroundColor Red
                     }
                     if ($del -ge 1 -and $del -le $list.Count) {
                         $confirm = Read-Host "Delete $($list[$del-1].Name) (y/n)"
                         if ($confirm -eq "y") {
                             Remove-SavedCity -index ($del - 1)
-                            Write-Host "Deleted"
+                            Write-Host "Deleted" -ForegroundColor Yellow
                         }
                     }
                 }
@@ -504,7 +567,7 @@ while ($running -eq $true) {
                         $pick = [int]$answer
                     }
                     catch {
-                        Write-Host "Enter a number!"
+                        Write-Host "Enter a number!" -ForegroundColor Red
                     }
                 }
                 if ($pick -ge 1 -and $pick -le $list.count) {
@@ -541,15 +604,29 @@ while ($running -eq $true) {
                         Show-Comparison -cityA $chosen -cityB $second -codes $codes -units $units
                     }
                     catch {
-                        Write-Host "Couldn't get Weather: $($_.Exception.Message)"
+                        Write-Host "Couldn't get Weather: $($_.Exception.Message)" -ForegroundColor Red
                     }
                     Wait-ForEnter
                 }
             }
         }
+        "9" {
+            if ($null -eq $chosen) {
+                Write-Host "Choose a city first" -ForegroundColor Yellow
+            }
+            else {
+                try {
+                    Get-WeekSummary -latitude $chosen.latitude -longitude $chosen.longitude -units $units
+                }
+                catch {
+                    Write-Host "Couldn't get weather $($_.Exception.Message)" -ForegroundColor Red
+                }
+                Wait-ForEnter
+            }
+        }
 
         default {
-            Write-Host "Choose a valid option"
+            Write-Host "Choose a valid option" -ForegroundColor Red
         }
     }
 }
