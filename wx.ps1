@@ -280,6 +280,36 @@ function Select-City {
 
 }
 
+#saving cities
+$savedFile = Join-Path $PSScriptRoot "saved-cities.json"
+
+function Get-SavedCities {
+    if (Test-Path $savedFile) {
+        $json = Get-Content $savedFile -raw
+    }
+    if ([string]::IsNullOrWhiteSpace($json)) {
+        return @()
+    }
+    else {
+        return ConvertFrom-Json $json
+    }
+}
+
+function Save-City {
+    param (
+        $city
+    )
+    $list = @(Get-SavedCities)
+    foreach ($item in $list) {
+        if ($item.name -eq $city.name -and $item.country_code -eq $city.country_code) {
+            Write-Host "Already Saved" -ForegroundColor Yellow
+            return
+        }
+    }
+    $list += [PSCustomObject]@{"Name" = $city.name; "Country_Code" = $city.country_code; "Latitude" = $city.latitude; "Longitude" = $city.longitude }
+    Set-Content -Path $savedFile -value (ConvertTo-Json -InputObject $list)
+}
+
 #setting units for later
 $units = "metric"
 
@@ -294,6 +324,8 @@ while ($running -eq $true) {
     Write-Host "3) Change city"
     Write-Host "4) Next 6 hours"
     Write-Host "5) Change units"
+    Write-Host "6) Saved Cities"
+    Write-Host "7) Save Current City"
 
     $choice = Read-Host "Choose an option"
 
@@ -357,6 +389,46 @@ while ($running -eq $true) {
                 $units = "metric"
             }
             Write-Host "Units set to $($units)"
+        }
+        "6" {
+            $list = @(Get-SavedCities)
+            if ($list.count -eq 0) {
+                Write-Host "No cities saved yet!" -ForegroundColor Red
+            }
+            else {
+                $counter = 1
+                foreach ($city in $list) {
+                    Write-Host ("{0}) {1}, {2}" -f $counter, $city.Name, $city.Country_Code)
+                    $counter++
+                }
+                $pick = try{
+                    [int](Read-Host "Pick a number (0 to cancel)")
+                }
+                catch{
+                    Write-Host "Enter a number" -ForegroundColor Red
+                }
+                if ($pick -ge 1 -and $pick -le $list.count) {
+                    $chosen = $list[$pick - 1]
+                    Write-Host "Selected" -ForegroundColor DarkGreen
+                }
+                else {
+                    continue
+                }
+            }
+        }
+        "7" {
+            if ($null -eq $chosen) {
+                Write-Host "Choose a city first!" -ForegroundColor Yellow
+            }
+            else {
+                try {
+                    Save-City -city $chosen
+                    Write-Host "Saved" -ForegroundColor Green
+                }
+                catch {
+                    Write-Host $($_.Exception.Message)
+                }
+            }
         }
 
         default {
