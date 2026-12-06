@@ -39,3 +39,6 @@ Then use this to run it:
 - When comparing 2 cities, it will ask you to select a city. The city you select wil be then compared with the selected city from earlier
 
 # Photos
+<img width="472" height="114" alt="Screenshot 2026-12-06 214353" src="https://github.com/user-attachments/assets/b16e6e67-686c-43a8-8ca9-e7d5fc5668c7" />
+<img width="695" height="245" alt="Screenshot 2026-12-06 214405" src="https://github.com/user-attachments/assets/0b32e80d-808e-46cf-b17a-b542b15967db" />
+<img width="504" height="213" alt="Screenshot 2026-12-06 214341" src="https://github.com/user-attachments/assets/8a383487-1b25-4dab-9134-4167a410aed1" />
