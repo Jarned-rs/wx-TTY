@@ -310,6 +310,21 @@ function Save-City {
     Set-Content -Path $savedFile -value (ConvertTo-Json -InputObject $list)
 }
 
+#deleting cities that are saved
+function Remove-SavedCity {
+    param (
+        $index
+    )
+    $list = @(Get-SavedCities)
+    $keep = @()
+    for ($i = 0; $i -lt $list.Count; $i++) {
+        if ($i -ne $index) {
+            $keep += $list[$i]
+        }
+    }
+    Set-Content -Path $savedFile -Value (ConvertTo-Json -InputObject $keep)
+}
+
 #setting units for later
 $units = "metric"
 
@@ -401,11 +416,31 @@ while ($running -eq $true) {
                     Write-Host ("{0}) {1}, {2}" -f $counter, $city.Name, $city.Country_Code)
                     $counter++
                 }
-                $pick = try{
-                    [int](Read-Host "Pick a number (0 to cancel)")
+                $answer = Read-Host "Pick a number, D to delete or 0 to cancel"
+                $pick = 0
+                if ($answer -eq "d") {
+                    $del = 0
+                    try {
+                        $del = [int](Read-Host "Which city number would you like to delete?")
+                    }
+                    catch {
+                        Write-Host "Enter a number!"
+                    }
+                    if ($del -ge 1 -and $del -le $list.Count) {
+                        $confirm = Read-Host "Delete $($list[$del-1].Name) (y/n)"
+                        if ($confirm -eq "y") {
+                            Remove-SavedCity -index ($del - 1)
+                            Write-Host "Deleted"
+                        }
+                    }
                 }
-                catch{
-                    Write-Host "Enter a number" -ForegroundColor Red
+                else {
+                    try {
+                        $pick = [int]$answer
+                    }
+                    catch {
+                        Write-Host "Enter a number!"
+                    }
                 }
                 if ($pick -ge 1 -and $pick -le $list.count) {
                     $chosen = $list[$pick - 1]
