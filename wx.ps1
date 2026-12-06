@@ -41,27 +41,87 @@ function Get-Compass {
     return $points[$index]
 }
 
+#unit functions
+function ConvertTo-Celsius {
+    param (
+        $temp,
+        $units
+    )
+    if ($units -eq "imperial") {
+        return ($temp - 32) * 5 / 9
+    }
+    else {
+        return $temp
+    }
+}
+
+function ConvertTo-Kmh {
+    param (
+        $speed,
+        $units
+    )
+    if ($units -eq "imperial") {
+        return $speed * 1.609
+    }
+    else {
+        return $speed
+    }
+}
+
+function Get-TempColor {
+    param (
+        $tempC
+    )
+    if ($tempC -le 0) {
+        return "Cyan"
+    }
+    elseif ($tempC -le 12){
+        return "Green"
+    }
+    elseif ($tempC -le 24) {
+        return "Yellow"
+    }
+    else {
+        return "Red"
+    }
+}
+
 #get weather function
 function Get-Weather {
     param(
         $longitude,
         $latitude,
-        $codes
+        $codes,
+        $units
     )
     #url and API setup
-    $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&current=temperature_2m,wind_speed_10m,weather_code,apparent_temperature,relative_humidity_2m,wind_direction_10m"
+    $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&current=temperature_2m,wind_speed_10m,weather_code,apparent_temperature,relative_humidity_2m,wind_direction_10m&temperature_unit=$tUnit&wind_speed_unit=$wUnit"
     $data = Invoke-RestMethod -Uri $url -ErrorAction Stop
     #getting weather from codes list
     $current = $data.current
     $condition = [int]$current.weather_code
+    $advice = Get-Advice -feelslike $current.apparent_temperature -wind $current.wind_speed_10m -code $condition
+
+    if ($units -eq "imperial") {
+        $tUnit = "farenheit"
+        $wUnit = "mph"
+        $tLabel = "F"
+        $wLabel = "mph"
+    }
+    else {
+        $tUnit = "celcius"
+        $wUnit = "kph"
+        $tLabel = "C"
+        $wLabel = "km/h"
+    }
 
     #printing the weather
-    Write-Host ("Temperature: {0} C" -f $current.temperature_2m)
-    Write-Host ("Wind Speed: {0} km/h" -f $current.wind_speed_10m)
-    Write-Host ("Feels like: {0} C" -f $current.apparent_temperature)
+    Write-Host ("Temperature: {0} {1}" -f $current.temperature_2m, $tLabel)    Write-Host ("Wind Speed: {0} {1}" -f $current.wind_speed_10m, $wLabel)
+    Write-Host ("Feels like: {0} {1}" -f $current.apparent_temperature, $tLabel)
     Write-Host ("Humidity: {0}%" -f $current.relative_humidity_2m)
     Write-Host ("Wind from {0}" -f (Get-Compass -degrees $current.wind_direction_10m))
     Write-Host ("Conditions: {0}" -f $codes[$condition])
+    Write-Host ("Advice for the day: {0}" -f $advice)
 }
 
 #find city function
@@ -83,11 +143,24 @@ function Get-Forecast {
     param (
         $latitude,
         $longitude,
-        $codes
+        $codes,
+        $units
     )
-    $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&daily=weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max,sunrise,sunset&timezone=auto&forecast_days=7"
+    $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&daily=weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max,sunrise,sunset&timezone=auto&forecast_days=7&temperature_unit=$tUnit&wind_speed_unit=$wUnit"
     $data = Invoke-RestMethod -Uri $url -ErrorAction Stop
     $daily = $data.daily
+
+    if ($units -eq "imperial") {
+        $tUnit = "farenheit"
+        $wUnit = "mph"
+        $tLabel = "F"
+    }
+    else {
+        $tUnit = "celcius"
+        $wUnit = "kph"
+        $tLabel = "C"
+    }
+
     for ($i = 0; $i -lt $daily.time.count; $i++) {
         $condition = [int]$daily.weather_code[$i]
         $rise = [datetime]$daily.sunrise[$i]
@@ -95,7 +168,7 @@ function Get-Forecast {
         $risetext = $rise.ToString("HH:mm")
         $settext = $set.ToString("HH:mm")
         $daylight = ($set - $rise).ToString("hh\:mm")
-        Write-Host ("{0}: high {1}, low {2}, rain chance {3}%, {4}" -f $daily.time[$i], $daily.temperature_2m_max[$i], $daily.temperature_2m_min[$i], $daily.precipitation_probability_max[$i], $codes[$condition])
+        Write-Host ("{0}: high {1} {5}, low {2} {5}, rain chance {3}%, {4}" -f $daily.time[$i], $daily.temperature_2m_max[$i], $daily.temperature_2m_min[$i], $daily.precipitation_probability_max[$i], $codes[$condition], $tLabel)
         Write-Host ("Sunrise: {0}, Sunset: {1}, Daylight: {2}" -f $risetext, $settext, $daylight)
     }
 }
@@ -103,16 +176,56 @@ function Get-Forecast {
 function Get-Hourly {
     param (
         $latitude,
-        $longitude
+        $longitude,
+        $units
     )
-    $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&hourly=temperature_2m,precipitation_probability&timezone=auto&forecast_hours=6"
+    $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&hourly=temperature_2m,precipitation_probability&timezone=auto&forecast_hours=6&temperature_unit=$tUnit"
     $data = Invoke-RestMethod -Uri $url -ErrorAction Stop
     $hourly = $data.hourly
+
+    if ($units -eq "imperial") {
+        $tUnit = "farenheit"
+        $tLabel = "F"
+    }
+    else {
+        $tUnit = "celcius"
+        $tLabel = "C"
+    }
+
     for ($i = 0; $i -lt $hourly.time.count; $i++) {
         $t = [datetime]$hourly.time[$i]
         $timeText = $t.ToString("HH:mm")
-        Write-Host ("{0}, {1} C, {2}% chance of rain" -f $timeText, $hourly.temperature_2m[$i], $hourly.precipitation_probability[$i])
+        Write-Host ("{0}, {1} {3}, {2}% chance of rain" -f $timeText, $hourly.temperature_2m[$i], $hourly.precipitation_probability[$i], $tLabel)
     }
+}
+
+#advice functio
+function Get-Advice {
+    param (
+        $feelslike,
+        $wind,
+        $code
+    )
+    $tips = @()
+    if ($feelslike -le 0) {
+        $tips += "Wrap up warm!"
+    }
+    elseif ($feelslike -ge 25) {
+        $tips += "Stay hydrated!"
+    }
+    if (($code -ge 51 -and $code -le 67) -or ($code -ge 80 -and $code -le 82) -or $code -ge 95) {
+        $tips += "Take an umbrella!"
+    }
+    if (($codes[$condition] -ge 71 -and $codes[$condition] -le 77) -or ($codes[$condition] -ge 85 -and $codes[$condition] -le 86)) {
+        $tips += "Snow expected, watch your footing"
+    }
+    if ($wind -ge 40) {
+        $tips += "Windy today!"
+    }
+    if ($tips.Count -eq 0) {
+        return "No special advice to give for today"
+    }
+    return ($tips -join " ")
 }
 
 #function to select a city
@@ -158,20 +271,27 @@ function Select-City {
 
 }
 
+#setting units for later
+$units = "metric"
+
 #menu
 $chosen = $null
 $running = $true
 
 while ($running -eq $true) {
+    Write-Host "0) Quit"
     Write-Host "1) Current Weather"
     Write-Host "2) Forecast"
     Write-Host "3) Change city"
     Write-Host "4) Next 6 hours"
-    Write-Host "5) Quit"
+    Write-Host "5) Change units"
 
     $choice = Read-Host "Choose an option"
 
     switch ($choice) {
+        "0" {
+            $running = $false
+        }
         "1" {
             if ( $null -eq $chosen ) {
                 Write-Host "Choose a city first (option 3)"
@@ -220,12 +340,18 @@ while ($running -eq $true) {
                 Wait-ForEnter
             }
         }
-
         "5" {
-            $running = $false
+            if ($units -eq "metric") {
+                $units = "imperial"
+            }
+            else {
+                $units = "metric"
+            }
+            Write-Host "Units set to $($units)"
         }
+
         default {
-            Write-Host "Choose between 1 and 5"
+            Write-Host "Choose a valid option"
         }
     }
 }
