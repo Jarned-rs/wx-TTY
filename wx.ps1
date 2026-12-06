@@ -325,6 +325,70 @@ function Remove-SavedCity {
     Set-Content -Path $savedFile -Value (ConvertTo-Json -InputObject $keep)
 }
 
+#Comparing cities function
+function Get-Snapshot {
+    param (
+        $latitude,
+        $longitude,
+        $units
+    )
+    if ($units -eq "imperial") {
+        $tUnit = "fahrenheit"
+        $wUnit = "mph"
+    }
+    else {
+        $tUnit = "celsius"
+        $wUnit = "kmh"
+    }
+    $url = "https://api.open-meteo.com/v1/forecast?latitude=$($latitude)&longitude=$($longitude)&current=temperature_2m,wind_speed_10m,weather_code,relative_humidity_2m&temperature_unit=$tUnit&wind_speed_unit=$wUnit"
+    $data = Invoke-RestMethod -Uri $url -ErrorAction Stop
+    $current = $data.current
+    return [PSCustomObject]@{Temp = $current.temperature_2m; Wind = $current.wind_speed_10m; Humidity = $current.relative_humidity_2m; Code = $current.weather_code }
+}
+
+function Show-Comparison {
+    param (
+        $cityA,
+        $cityB,
+        $codes,
+        $units
+    )
+    $a = Get-Snapshot -latitude $cityA.latitude -longitude $cityA.longitude -units $units
+    $b = Get-Snapshot -latitude $cityB.latitude -longitude $cityB.longitude -units $units
+    if ($units -eq "imperial") {
+        $tLabel = "F"
+        $wLabel = "mph"
+    }
+    else {
+        $tLabel = "C"
+        $wLabel = "km/h"
+    }
+
+    $codeA = [int]$a.Code
+    $codeB = [int]$b.Code
+
+    Write-Host "Comparison" -ForegroundColor Green
+    Write-Host ("{0,14} {1,16} {2,16}" -f "", $cityA.name, $cityB.name )
+    $rows = @(
+        [PSCustomObject]@{Name = "Temperature"; CityA = "$($a.Temp) $($tLabel)"; CityB = "$($b.Temp) $($tLabel)" }
+        [PSCustomObject]@{Name = "Wind"; CityA = "$($a.Wind) $($wLabel)"; CityB = "$($b.Wind) $($wLabel)" }
+        [PSCustomObject]@{Name = "Humidity"; CityA = "$($a.Humidity) %"; CityB = "$($b.Humidity) %" }
+        [PSCustomObject]@{Name = "Condition"; CityA = "$($codes[$codeA])"; CityB = "$($codes[$codeB])" }
+    )
+    foreach ($r in $rows) {
+        Write-Host ("{0,14} {1,16} {2,16}" -f $r.Name, $r.CityA, $r.CityB)
+    }
+    if ($a.temp -gt $b.temp) {
+        Write-Host "$($cityA.name) is warmer"
+    }
+    elseif ($a.temp -lt $b.temp) {
+        Write-Host "$($cityB.name) is warmer"
+    }
+    else {
+        Write-Host "Same temperature"
+    }
+}
+
 #setting units for later
 $units = "metric"
 
@@ -336,11 +400,12 @@ while ($running -eq $true) {
     Write-Host "0) Quit"
     Write-Host "1) Current Weather"
     Write-Host "2) Forecast"
-    Write-Host "3) Change city"
-    Write-Host "4) Next 6 hours"
-    Write-Host "5) Change units"
+    Write-Host "3) Change City"
+    Write-Host "4) Next 6 Hours"
+    Write-Host "5) Change Units"
     Write-Host "6) Saved Cities"
     Write-Host "7) Save Current City"
+    Write-Host "8) Compare Two Cities"
 
     $choice = Read-Host "Choose an option"
 
@@ -462,6 +527,23 @@ while ($running -eq $true) {
                 }
                 catch {
                     Write-Host $($_.Exception.Message)
+                }
+            }
+        }
+        "8" {
+            if ($null -eq $chosen) {
+                Write-Host "Choose a city first!" -ForegroundColor Yellow
+            }
+            else {
+                $second = Select-City
+                if ($null -ne $second) {
+                    try {
+                        Show-Comparison -cityA $chosen -cityB $second -codes $codes -units $units
+                    }
+                    catch {
+                        Write-Host "Couldn't get Weather: $($_.Exception.Message)"
+                    }
+                    Wait-ForEnter
                 }
             }
         }
